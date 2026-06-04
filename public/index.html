@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>vuetify 001</title>
+		<link rel="icon" href="data:;base64,=">
+		<link rel="stylesheet" href="public/vuetify-3.11.5/dist/vuetify.css" />
+		<link rel="stylesheet" href="public/font-7.4.47/css/materialdesignicons.min.css" />
+	</head>
+	<body>
+		<script src="public/vue-3.5.26/dist/vue.global.js"></script>
+		<script src="public/vuetify-3.11.5/dist/vuetify.js"></script>
+		<script src="public/vue-router-4.6.4/vue-router.global.js"></script>
+		<script src="public/vue-demi-0.14.10/lib/index.iife.js"></script>
+		<script src="public/pinia-2.3.1/dist/pinia.iife.js"></script>
+		<script src="public/crypto-js-4.2.0/crypto-js.js"></script>
+		<script src="public/ListUser-v2.js"></script>
+		<script src="public/AddUser-v2.js"></script>
+		<script src="public/Login.js"></script>
+		<script src="public/zh-Hans.js"></script>
+		<script src="public/lbt.js"></script>
+		<script src="public/scenery.js"></script>
+		<script src="public/ListImages.js"></script>
+		<script src="public/AvatarSetting.js"></script>
+		<script src="public/userPage.js"></script>
+		<script src="public/EditProfile.js"></script>
+		<script src="public/userIP.js"></script>
+
+		<div id="app">
+			<v-app>
+				<v-app-bar color="primary" theme="dark" density="comfortable">
+					<v-app-bar-nav-icon @click="drawer = !drawer"></v-app-bar-nav-icon>
+					<v-app-bar-title>风物集</v-app-bar-title>
+					<v-icon @click="$router.back()">mdi-chevron-left</v-icon>
+
+					<!-- 右侧用户头像 + 悬浮菜单 -->
+					<div class="ml-auto pr-2">
+						<v-menu
+							offset-y
+							open-on-hover
+							open-on-click="false"
+						>
+							<template v-slot:activator="{ props }">
+								<v-btn icon v-bind="props" class="p-0" to="/AvatarSetting">
+									<v-avatar size="45" color="white">
+										<img
+											v-if="userAvatar"
+											:src="userAvatar.replace('./public/', '/public/')"
+											style="width:100%;height:100%;object-fit:cover"
+										/>
+										<v-icon v-else color="grey-darken-2">mdi-account</v-icon>
+									</v-avatar>
+								</v-btn>
+							</template>
+
+							<v-list min-width="160">
+								<v-list-item @click="$router.push('/EditProfile')">
+									<v-list-item-title>修改信息</v-list-item-title>
+								</v-list-item>
+								<v-list-item @click="handleLogout">
+									<v-list-item-title>退出登录</v-list-item-title>
+								</v-list-item>
+							</v-list>
+						</v-menu>
+
+						<span class="text-white ml-2">{{ userName }}</span>
+						
+					</div>
+				</v-app-bar>
+
+				<!-- 左侧边栏：仅管理员显示 -->
+				<v-navigation-drawer
+					v-if="!isNormalUser"
+					v-model="drawer"
+					app
+					width="260"
+				>
+					<v-list nav>
+						<v-list-item to="/" title="首页"></v-list-item>
+						<v-divider></v-divider>
+						<v-list-item to="/Login" title="登录"></v-list-item>
+						<v-list-item to="/ListUsers" title="用户列表"></v-list-item>
+						<v-list-item to="/AddUser" title="添加用户"></v-list-item>
+						<v-list-item to="/ListImages" title="图片列表"></v-list-item>
+						<v-divider></v-divider>
+						<v-list-item to="/Setting" title="设置"></v-list-item>
+					</v-list>
+				</v-navigation-drawer>
+
+				<!-- 主内容 -->
+				<v-main>
+					<v-container fluid>
+						<router-view />
+					</v-container>
+				</v-main>
+
+				<!-- 底部导航：仅管理员显示 -->
+				<v-footer v-if="!isNormalUser && $vuetify.display.mobile" app>
+					<v-bottom-navigation horizontal grow>
+						<v-btn to="/">
+							<span>首页</span>
+							<v-icon>mdi-home</v-icon>
+						</v-btn>
+						<v-btn to="/ListUsers">
+							<span>学生</span>
+							<v-icon>mdi-account</v-icon>
+						</v-btn>
+						<v-btn to="/Setting">
+							<span>设置</span>
+							<v-icon>mdi-cog</v-icon>
+						</v-btn>
+					</v-bottom-navigation>
+				</v-footer>
+			</v-app>
+		</div>
+
+		<script defer>
+			const { createApp, ref, reactive, onMounted } = Vue;
+			const { createVuetify } = Vuetify;
+			const { createPinia, defineStore } = Pinia;
+
+			// --------------------------
+			// 页面组件
+			// --------------------------
+			const Home = {
+				template: `
+				<div style="width:90%;margin:0 auto;padding:20px 0;">
+					<h1 style="text-align:center;color:#585858;">精选热门图片</h1>
+					<p style="text-align:center;color:#585858;">借一双世界之眼，收藏世间每一寸风光</p>
+					<p style="text-align:center;color:#585858;padding:10px 0">With a pair of eyes for the world, collect every inch of the world's scenery</p>
+					<userIP/>
+					<lbt/>
+					<scenery/>
+				</div>`,
+				
+				components: { lbt, scenery,userIP}
+			};
+
+
+			const SceneryPage = {
+				template: `<div><scenery/></div>`,
+				components: { scenery }
+			};
+
+			const SettingPage = {
+				template: '<div><h1>设置页面</h1><p>这是主页面，第一个页面！</p></div>'
+			};
+
+			// --------------------------
+			// 路由
+			// --------------------------
+			// --------------------------
+			// 路由（加登录拦截）
+			// --------------------------
+			const routes = [
+			    { 
+			        path: '/', 
+			        component: Home,
+			        // 关键：未登录自动跳转到登录页
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    {
+			        path: '/Login', 
+			        component: Login,
+			        // 已登录用户访问登录页，直接跳首页
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (userInfo) {
+			                next('/');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    {
+			        path: '/ListImages', 
+			        component: ListImages,
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    { 
+			        path: '/SceneryLook', 
+			        component: scenery,
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    {
+			        path: '/ListUsers', 
+			        component: ListUsers,
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    {
+			        path: '/AddUser', 
+			        component: AddUser,
+
+			    },
+			    { 
+			        path: '/Setting', 
+			        component: SettingPage,
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    { 
+			        path: '/AvatarSetting', 
+			        component: AvatarSetting,
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    { 
+			        path: '/UserPage', 
+			        component: UserPage,
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
+			    },
+			    {
+			      path: '/EditProfile',
+			      component: EditProfile,
+			      beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			      }
+			    },{
+			        path:'/userIP',
+			        component:userIP
+			    }
+			];
+			const router = VueRouter.createRouter({
+				history: VueRouter.createWebHashHistory(),
+				routes
+			});
+
+			// --------------------------
+			// 退出登录（核心修复）
+			// --------------------------
+			const handleLogout = () => {
+				if (!confirm('确定退出登录？')) return;
+
+				// 清空所有登录信息
+				localStorage.clear();
+				sessionStorage.clear();
+
+				// 跳转到登录页并强制刷新（彻底解决按钮失效）
+				alert('退出成功');
+				window.location.replace('#/Login');
+				setTimeout(() => location.reload(), 50);
+			};
+
+			// --------------------------
+			// Pinia 加密（不动）
+			// --------------------------
+			const useCryptoJSStore = defineStore("CryptoJSFunc", () => {
+				const KEY = ref('1234567890123456');
+				const IV = ref('1234567890123456');
+				const Token = ref('');
+				const Name = ref('');
+				const isAdmin = ref(false);
+
+				const Encrypt = (strword) => {
+					let srcs = CryptoJS.enc.Utf8.parse(strword);
+					var encrypted = CryptoJS.AES.encrypt(srcs, CryptoJS.enc.Utf8.parse(KEY.value), {
+						iv: CryptoJS.enc.Utf8.parse(IV.value),
+						mode: CryptoJS.mode.CBC,
+						padding: CryptoJS.pad.ZeroPadding
+					});
+					return CryptoJS.enc.Base64.stringify(encrypted.ciphertext);
+				};
+
+				const Decrypt = (strword) => {
+					let base64 = CryptoJS.enc.Base64.parse(strword);
+					let src = CryptoJS.enc.Base64.stringify(base64);
+					let decrypt = CryptoJS.AES.decrypt(src, CryptoJS.enc.Utf8.parse(KEY.value), {
+						iv: CryptoJS.enc.Utf8.parse(IV.value),
+						mode: CryptoJS.mode.CBC,
+						padding: CryptoJS.pad.ZeroPadding
+					});
+					return decrypt.toString(CryptoJS.enc.Utf8);
+				};
+
+				const base64UrlEncode = (str) => {
+					return CryptoJS.enc.Base64.stringify(str).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+				};
+
+				const JwtEncrypt = (inpayload) => {
+					inpayload.iat = new Date().getTime();
+					inpayload.exp = inpayload.iat + 1 * 60 * 60 * 1000;
+					const payload = JSON.stringify(inpayload);
+					const header = JSON.stringify({ alg: 'HS256', typ: 'JWT' });
+					const beforeSign = base64UrlEncode(CryptoJS.enc.Utf8.parse(header)) + '.' + base64UrlEncode(CryptoJS.enc.Utf8.parse(payload));
+					const signature = base64UrlEncode(CryptoJS.HmacSHA256(beforeSign, KEY.value));
+					return beforeSign + '.' + signature;
+				};
+
+				const JwtDecrypt = (token) => {
+					const parts = token.split('.');
+					return JSON.parse(decodeURIComponent(escape(window.atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))));
+				};
+
+				const setToken = (t) => {
+					localStorage.setItem("jhb_token", t);
+					const p = JwtDecrypt(t);
+					Name.value = p.name;
+					isAdmin.value = p.isadmin;
+					localStorage.setItem("jhb_name", p.name);
+					localStorage.setItem("jhb_isadmin", p.isadmin);
+					localStorage.setItem("jhb_exp", p.exp);
+					Token.value = t;
+				};
+
+				return { KEY, IV, Encrypt, Decrypt, JwtEncrypt, JwtDecrypt, setToken };
+			});
+
+			// --------------------------
+			// Vuetify
+			// --------------------------
+			const vuetify = createVuetify({
+				locale: {
+					locale: 'zhHans',
+					messages: { zhHans }
+				}
+			});
+
+			// --------------------------
+			// 根组件（彻底修复）
+			// --------------------------
+			createApp({
+				setup() {
+					const drawer = ref(true);
+					const userName = ref('');
+					const userAvatar = ref('');
+					const isNormalUser = ref(true); // 默认普通用户
+
+					// 统一一个 onMounted 加载所有信息
+					onMounted(async () => {
+						const userInfo = localStorage.getItem('userInfo');
+						if (!userInfo) {
+							isNormalUser.value = true;
+							return;
+						}
+
+						const user = JSON.parse(userInfo);
+						userName.value = user.name || '';
+						isNormalUser.value = !user.isadmin;
+
+						// 加载头像
+						try {
+							const res = await fetch(`/api/getUserAvatar/${user.student_id}`);
+							const data = await res.json();
+							if (data.data) userAvatar.value = data.data.file_path;
+						} catch (e) {}
+					});
+
+					return {
+						drawer,
+						userName,
+						userAvatar,
+						isNormalUser,
+						handleLogout
+						
+					};
+				}
+			})
+			.use(createPinia())
+			.use(vuetify)
+			.use(router)
+			.mount('#app');
+		</script>
+	</body>
+</html>

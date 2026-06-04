@@ -1,0 +1,256 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>vuetify 001</title>
+		<link rel="icon" href="data:;base64,=">
+		<link rel="stylesheet" href="https://unpkg.com/vuetify@3.11.6/dist/vuetify.css" />
+		<link rel="stylesheet" href="https://unpkg.com/@mdi/font@latest/css/materialdesignicons.min.css" />
+	</head>
+	<body>
+		<script src="https://unpkg.com/vue@3.5.26/dist/vue.global.js"></script>
+		<script src="https://unpkg.com/vuetify@3.11.6/dist/vuetify.js"></script>
+		<script src="https://unpkg.com/vue-router@4.6.4/dist/vue-router.global.js"></script>
+		<script src="https://unpkg.com/vue-demi@0.14.10/lib/index.iife.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/pinia/2.3.1/pinia.iife.js"></script>
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+		<script src="public/ListUser-v2.js"></script>
+		<script src="public/AddUser-v2.js"></script>
+		<script src="public/Login.js"></script>
+		<script src="public/zh-Hans.js"></script>
+
+		<div id="app">
+			<v-app>
+				<v-app-bar color="primary" theme="dark" density="comfortable">
+					<v-app-bar-nav-icon @click="drawer = !drawer" class="d-md-none">
+					</v-app-bar-nav-icon>
+					<v-app-bar-title>学生信息管理系统</v-app-bar-title>
+					<v-icon @click="$router.back()">mdi-chevron-left</v-icon>
+				</v-app-bar>
+				<!-- 左侧导航抽屉 -->
+				<v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" temporary width="260"
+					location="left">
+					<v-list nav>
+						<v-list-item to="/" title="首页" value="home">
+						</v-list-item>
+						<v-divider></v-divider>
+						<v-list-item to="/Login" title="登录" value="loginstudents">
+						</v-list-item>
+						<v-list-item to="/ListUsers" title="列出学生" value="students">
+						</v-list-item>
+						<v-list-item to="/AddUser" title="添加学生" value="addstudents">
+						</v-list-item>
+						<v-divider></v-divider>
+						<v-list-item to="/Setting" title="设置" value="settings">
+						</v-list-item>
+					</v-list>
+				</v-navigation-drawer>
+				<!-- 主内容区 -->
+				<v-main>
+					<v-container fluid>
+						<router-view />
+					</v-container>
+				</v-main>
+				<!-- 底部导航（仅在小屏显示） -->
+				<v-footer v-if="$vuetify.display.mobile" app>
+					<v-bottom-navigation horizontal grow>
+						<v-btn to="/" value="home">
+							<span>首页</span>
+							<v-icon>mdi-home</v-icon>
+						</v-btn>
+						<v-btn to="/ListUsers" value="students">
+							<span>学生</span>
+							<v-icon>mdi-account</v-icon>
+						</v-btn>
+						<v-btn to="/Setting" value="settings">
+							<span>设置</span>
+							<v-icon>mdi-cog</v-icon>
+						</v-btn>
+					</v-bottom-navigation>
+				</v-footer>
+			</v-app>
+		</div>
+		<script defer>
+			const {
+				createApp,
+				ref,
+				reactive,
+				onMounted
+			} = Vue;
+			const {
+				createVuetify
+			} = Vuetify; //引入vuetify
+			// 需要路由的组件，与 table 和 about 类似，直接定义在主页中
+			const Home = {
+				template: '<div><h1>主页</h1><p>这是主页面，第一个页面！</p></div>'
+			}
+			const SettingPage = {
+				template: '<div><h1>设置页面</h1><p>这是主页面，第一个页面！</p></div>'
+			}
+			// 定义路由，对象数组
+			const routes = [{
+					path: '/',
+					component: Home
+				},
+				{
+					path: '/Login',
+					component: Login
+				},
+				{
+					path: '/ListUsers',
+					component: ListUsers
+				},
+				{
+					path: '/AddUser',
+					component: AddUser
+				},
+				{
+					path: '/Setting',
+					component: SettingPage
+				},
+			]
+			// 根据定义的路由数组 routes 实例化路由 router 对象
+			const router = VueRouter.createRouter({
+				history: VueRouter.createWebHashHistory(), //支持历史，可以回退
+				routes, //定义路由的数组
+			})
+
+			//Pinia 可以实现各页面之间的状态（变量）共享
+			const {
+				defineStore,
+				createPinia
+			} = Pinia;
+			const useCryptoJSStore = defineStore("CryptoJSFunc", () => {
+				const KEY = Vue.ref('1234567890123456'); //十六位十六进制数作为密钥
+				const IV = Vue.ref('1234567890123456'); //十六位十六进制数作为密钥偏移量
+				const Token = Vue.ref(''); //客户端登录后赋值存储
+				const Name = Vue.ref(''); //客户端登录后存储用存储是否为管理员
+				const isAdmin = Vue.ref(false);
+				//客户端到服务端，网络传输过程中不可以传输密码明文
+				const Encrypt = (strword) => { //将字符串加密，用于密码加密
+					let srcs = CryptoJS.enc.Utf8.parse(strword);
+					var encrypted = CryptoJS.AES.encrypt(srcs, CryptoJS.enc.Utf8.parse(KEY.value), {
+						iv: CryptoJS.enc.Utf8.parse(IV.value),
+						mode: CryptoJS.mode.CBC,
+						padding: CryptoJS.pad.ZeroPadding
+					});
+					return CryptoJS.enc.Base64.stringify(encrypted.ciphertext);
+				};
+				//将加密的串解密成原来内容
+				const Decrypt = (strword) => {
+					let base64 = CryptoJS.enc.Base64.parse(strword);
+					let src = CryptoJS.enc.Base64.stringify(base64);
+					let decrypt = CryptoJS.AES.decrypt(src, CryptoJS.enc.Utf8.parse(KEY.value), {
+						iv: CryptoJS.enc.Utf8.parse(IV.value),
+						mode: CryptoJS.mode.CBC,
+						padding: CryptoJS.pad.ZeroPadding
+					});
+					let decryptedStr = decrypt.toString(CryptoJS.enc.Utf8);
+					return decryptedStr.toString();
+				};
+				//base64 编码
+				const base64UrlEncode = (str) => {
+					//url 中的+,-,=是不安全的，替换掉
+					return CryptoJS.enc.Base64.stringify(str).replace(/=+$/, '')
+						.replace(/\+/g, '-').replace(/\//g, '_');
+				};
+				//inpayload 是一个 json，将 json 编码成 JWT Token 串
+				//JWT Token 的结构为：header.payload.signature
+				const JwtEncrypt = (inpayload) => {
+					inpayload.iat = new Date().getTime(); //Token 生成时间
+					// Token 过期时间 1 小时后，考虑安全性，时间不宜过长
+					inpayload.exp = inpayload.iat + 1 * 60 * 60 * 1000
+					console.log(inpayload);
+					payload = JSON.stringify(inpayload);
+					console.log(payload);
+					//JSON.stringify 函数将 json 转换成字符串
+					const header = JSON.stringify({
+						alg: 'HS256',
+						typ: 'JWT'
+					});
+					const beforeSign = base64UrlEncode(CryptoJS.enc.Utf8.parse(header)) + '.' +
+						base64UrlEncode(CryptoJS.enc.Utf8.parse(payload));
+					const signature = base64UrlEncode(CryptoJS.HmacSHA256(beforeSign, KEY.value));
+					return beforeSign + '.' + signature;
+				};
+				//返回 Token 中的 payload 部分，还原成 json 的结果
+				const JwtDecrypt = (token) => {
+					const strings = token.split('.') //将 Token 串分解成三个部分
+					//JSON.parse 函数将字符串转换成 Json 对象
+					const payload = JSON.parse(decodeURIComponent(escape(window.atob(strings[1]
+						.replace(/-/g, '+').replace(/_/g, '/')))));
+					return payload;
+				};
+				const getToken = () => {
+					return Token.value;
+				};
+				const setToken = (inToken) => {
+					//将数据存入浏览器的本地数据库
+					localStorage.setItem("jhb_token", inToken);
+					let payload = JwtDecrypt(inToken);
+					Name.value = payload.name;
+					localStorage.setItem("jhb_name", payload.name);
+					isAdmin.value = payload.isadmin;
+					localStorage.setItem("jhb_isadmin", payload.isadmin);
+					localStorage.setItem("jhb_exp", payload.exp);
+					return Token.value = inToken;
+				};
+				const getIsAdmin = () => {
+					isAdmin.value = localStorage.getItem("jhb_isadmin");
+					return isAdmin.value === 'true';
+				};
+				const setIsAdmin = (value) => {
+					localStorage.setItem("jhb_isadmin", value);
+					isAdmin.value = value;
+				};
+				const getName = () => {
+					Name.value = localStorage.getItem("jhb_name");
+					return Name.value;
+				};
+				const setName = (value) => {
+					localStorage.setItem("jhb_name", value);
+					Name.value = value;
+				};
+				return {
+					KEY,
+					IV,
+					Encrypt,
+					Decrypt,
+					JwtEncrypt,
+					JwtDecrypt,
+					getToken,
+					setToken,
+					getIsAdmin,
+					setIsAdmin,
+					getName,
+					setName
+				};
+			});
+			const vuetify = createVuetify({
+				locale: {
+					locale: 'zhHans',
+					messages: {
+						zhHans
+					},
+				},
+			}); //创建vuetify对象
+			console.log(window);
+			createApp({
+				setup() {
+					// 控制抽屉开关（小屏用）
+					const drawer = ref(false);
+					const workers = ref([]);
+					onMounted(async () => {
+						//const response = await fetch('/getStudents');
+						//const data = await response.json();
+						//console.log(data);
+					});
+					return {
+						drawer
+					};
+				}
+			}).use(createPinia()).use(vuetify).use(router).mount('#app'); // vuetify
+		</script>
+	</body>
+</html>

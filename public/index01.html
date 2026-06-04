@@ -1,0 +1,127 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>vuetify 001</title>
+		<link rel="icon" href="data:;base64,=">
+		<link rel="stylesheet" href="https://unpkg.com/vuetify@3.11.6/dist/vuetify.css" />
+		<link rel="stylesheet" href="https://unpkg.com/@mdi/font@latest/css/materialdesignicons.min.css" />
+	</head>
+	<body>
+		<script src="https://unpkg.com/vue@3.5.26/dist/vue.global.js"></script>
+		<script src="https://unpkg.com/vuetify@3.11.6/dist/vuetify.js"></script>
+		<script src="https://unpkg.com/vue-router@4.6.4/dist/vue-router.global.js"></script>
+		<div id="app">
+			<v-app>
+				<v-app-bar color="primary" theme="dark" density="comfortable">
+					<v-app-bar-nav-icon @click="drawer = !drawer" class="d-md-none">
+					</v-app-bar-nav-icon>
+					<v-app-bar-title>学生信息管理系统</v-app-bar-title>
+					<v-icon @click="$router.back()">mdi-chevron-left</v-icon>
+				</v-app-bar>
+				<!-- 左侧导航抽屉 -->
+				<v-navigation-drawer v-model="drawer" :permanent="$vuetify.display.mdAndUp" 
+					temporary 
+					width="260"
+					location="left"
+					>
+					<v-list nav>
+						<v-list-item to="/" title="首页" value="home">							
+						</v-list-item>
+						<v-list-item to="/ListUsers" title="学生" value="students">							
+						</v-list-item>
+						<v-list-item to="/Setting" title="设置" value="settings">							
+						</v-list-item>
+					</v-list>
+				</v-navigation-drawer>
+				<!-- 主内容区 -->
+				<v-main>
+					<v-container fluid>
+						<router-view /> 
+					</v-container>
+				</v-main>
+				<!-- 底部导航（仅在小屏显示） -->
+				<v-footer v-if="$vuetify.display.mobile" app>
+					<v-bottom-navigation horizontal grow>
+						<v-btn to="/" value="home">
+							<span>首页</span>
+							<v-icon>mdi-home</v-icon>
+						</v-btn>
+						<v-btn to="/ListUsers" value="students">
+							<span>学生</span>
+							<v-icon>mdi-account</v-icon>
+						</v-btn>
+						<v-btn to="/Setting" value="settings">
+							<span>设置</span>
+							<v-icon>mdi-cog</v-icon>
+						</v-btn>
+					</v-bottom-navigation>
+				</v-footer>
+			</v-app>
+		</div>
+
+		<script defer>
+			const {
+				createApp,
+				ref,
+				reactive,
+				onMounted
+			} = Vue;
+			const {
+				createVuetify
+			} = Vuetify; //引入vuetify
+			// 需要路由的组件，与 table 和 about 类似，直接定义在主页中
+			const Home = {
+				template: '<div><h1>主页</h1><p>这是主页面，第一个页面！</p></div>'
+			}
+			const AddUser = {
+				template: '<div><h1>添加学生信息</h1><p>这是主页面，第一个页面！</p></div>'
+			}
+			const ListUsers = {
+				template: '<div><h1>写出学生信息</h1><p>这是主页面，第一个页面！</p></div>'
+			}
+			const SettingPage = {
+				template: '<div><h1>设置页面</h1><p>这是主页面，第一个页面！</p></div>'
+			}
+			// 定义路由，对象数组
+			const routes = [{
+					path: '/',
+					component: Home
+				},
+				{
+					path: '/ListUsers',
+					component: ListUsers
+				},
+				{
+					path: '/AddUser',
+					component: AddUser
+				},
+				{
+					path: '/Setting',
+					component: SettingPage
+				},
+			]
+			// 根据定义的路由数组 routes 实例化路由 router 对象
+			const router = VueRouter.createRouter({
+				history: VueRouter.createWebHashHistory(), //支持历史，可以回退
+				routes, //定义路由的数组
+			})
+			const vuetify = createVuetify(); //创建vuetify对象
+			console.log(window);
+			createApp({
+				setup() {
+					// 控制抽屉开关（小屏用）
+					const drawer = ref(false);
+					const workers = ref([]);
+					onMounted(async () => {
+						//const response = await fetch('/getStudents');
+						//const data = await response.json();
+						//console.log(data);
+					});
+					return {drawer};
+				}
+			}).use(vuetify).use(router).mount('#app'); // vuetify
+		</script>
+	</body>
+</html>
