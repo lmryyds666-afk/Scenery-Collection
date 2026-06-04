@@ -26,6 +26,7 @@
 		<script src="public/userPage.js"></script>
 		<script src="public/EditProfile.js"></script>
 		<script src="public/userIP.js"></script>
+		<script src="public/MyDiary.js"></script>
 
 		<div id="app">
 			<v-app>
@@ -55,6 +56,9 @@
 							</template>
 
 							<v-list min-width="160">
+								<v-list-item @click="$router.push('/MyDiary')">
+									<v-list-item-title>我的日记</v-list-item-title>
+								</v-list-item>
 								<v-list-item @click="$router.push('/EditProfile')">
 									<v-list-item-title>修改信息</v-list-item-title>
 								</v-list-item>
@@ -271,6 +275,18 @@
 			    },{
 			        path:'/userIP',
 			        component:userIP
+			    },
+			    { 
+			        path: '/MyDiary', 
+			        component: MyDiary,
+			        beforeEnter: (to, from, next) => {
+			            const userInfo = localStorage.getItem('userInfo');
+			            if (!userInfo) {
+			                next('/Login');
+			            } else {
+			                next();
+			            }
+			        }
 			    }
 			];
 			const router = VueRouter.createRouter({

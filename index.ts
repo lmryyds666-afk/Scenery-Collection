@@ -63,7 +63,6 @@ const generateJWT = (payload: any): string => {
 
 const app = new Elysia();
 app.use(cors({ origin: '*' }));
-app.use(staticPlugin({ assets: 'public' }));
 
 // 首页
 app.get('/', () => Bun.file('./public/index.html'));
@@ -335,6 +334,178 @@ app.get('/api/ip-location', async ({ request, set }) => {
     };
   }
 });
+
+// ====================== 日记功能 API ======================
+
+// 创建日记表（首次运行时自动创建）
+const createDiaryTable = async () => {
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS diaries (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER REFERENCES students(student_id),
+        title VARCHAR(200) NOT NULL,
+        content TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_diaries_user_id ON diaries(user_id)`;
+    console.log('✅ 日记表检查/创建成功');
+  } catch (err) {
+    console.error('创建日记表失败:', err);
+  }
+};
+createDiaryTable();
+
+// 获取当前用户的所有日记
+app.get('/api/diaries', async ({ request, set }) => {
+  try {
+    const userId = request.headers.get('X-User-Id');
+    if (!userId) {
+      set.status = 401;
+      return { code: 401, message: '请先登录' };
+    }
+
+    const diaries = await sql`
+      SELECT id, title, content, TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at,
+             TO_CHAR(updated_at, 'YYYY-MM-DD HH24:MI:SS') AS updated_at
+      FROM diaries
+      WHERE user_id = ${Number(userId)}
+      ORDER BY created_at DESC
+    `;
+
+    return { code: 200, data: diaries };
+  } catch (err) {
+    console.error('获取日记失败:', err);
+    return { code: 500, message: '服务器错误' };
+  }
+});
+
+// 获取单篇日记详情
+app.get('/api/diaries/:id', async ({ params, request, set }) => {
+  try {
+    const userId = request.headers.get('X-User-Id');
+    if (!userId) {
+      set.status = 401;
+      return { code: 401, message: '请先登录' };
+    }
+
+    const [diary] = await sql`
+      SELECT id, title, content, TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at,
+             TO_CHAR(updated_at, 'YYYY-MM-DD HH24:MI:SS') AS updated_at
+      FROM diaries
+      WHERE id = ${Number(params.id)} AND user_id = ${Number(userId)}
+    `;
+
+    if (!diary) {
+      set.status = 404;
+      return { code: 404, message: '日记不存在' };
+    }
+
+    return { code: 200, data: diary };
+  } catch (err) {
+    console.error('获取日记详情失败:', err);
+    return { code: 500, message: '服务器错误' };
+  }
+});
+
+// 添加日记
+app.post('/api/diaries', async ({ body, set }) => {
+  try {
+    console.log('收到日记请求:', body);
+    
+    let userId, title, content;
+    
+    // 处理不同的body格式
+    if (typeof body === 'string') {
+      const parsedBody = JSON.parse(body);
+      userId = parsedBody.userId;
+      title = parsedBody.title;
+      content = parsedBody.content;
+    } else {
+      userId = body.userId;
+      title = body.title;
+      content = body.content;
+    }
+    
+    console.log('解析后的数据:', { userId, title, content });
+
+    if (!userId || !title) {
+      set.status = 400;
+      return { code: 400, message: '缺少必要字段' };
+    }
+
+    const [result] = await sql`
+      INSERT INTO diaries (user_id, title, content)
+      VALUES (${Number(userId)}, ${title}, ${content || ''})
+      RETURNING id, title, content, TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI:SS') AS created_at
+    `;
+
+    return { code: 200, message: '添加成功', data: result };
+  } catch (err) {
+    console.error('添加日记失败:', err);
+    return { code: 500, message: '服务器错误' };
+  }
+});
+
+// 更新日记
+app.put('/api/diaries/:id', async ({ params, body, set }) => {
+  try {
+    const { userId, title, content } = body;
+    if (!userId || !title) {
+      set.status = 400;
+      return { code: 400, message: '缺少必要字段' };
+    }
+
+    const result = await sql`
+      UPDATE diaries
+      SET title = ${title}, content = ${content || ''}, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${Number(params.id)} AND user_id = ${Number(userId)}
+    `;
+
+    if (result.count === 0) {
+      set.status = 404;
+      return { code: 404, message: '日记不存在或无权修改' };
+    }
+
+    return { code: 200, message: '更新成功' };
+  } catch (err) {
+    console.error('更新日记失败:', err);
+    return { code: 500, message: '服务器错误' };
+  }
+});
+
+// 删除日记
+app.delete('/api/diaries/:id', async ({ params, request, set }) => {
+  try {
+    const userId = request.headers.get('X-User-Id');
+    if (!userId) {
+      set.status = 401;
+      return { code: 401, message: '请先登录' };
+    }
+
+    const result = await sql`
+      DELETE FROM diaries
+      WHERE id = ${Number(params.id)} AND user_id = ${Number(userId)}
+    `;
+
+    if (result.count === 0) {
+      set.status = 404;
+      return { code: 404, message: '日记不存在或无权删除' };
+    }
+
+    return { code: 200, message: '删除成功' };
+  } catch (err) {
+    console.error('删除日记失败:', err);
+    return { code: 500, message: '服务器错误' };
+  }
+});
+
+// ====================== 日记功能 API 结束 ======================
+
+// 静态文件服务（放在所有API路由之后）
+app.use(staticPlugin({ assets: 'public' }));
 
 // 启动服务
 app.listen(process.env.PORT || 3000, () => {
