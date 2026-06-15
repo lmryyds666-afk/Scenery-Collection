@@ -5,6 +5,8 @@
 用户可以注册登录、管理个人信息、上传照片分享所见风景、写日记，支持头像设置与 IP 定位。
 
 ---
+<img width="1919" height="965" alt="image" src="https://github.com/user-attachments/assets/0ca39d53-2349-4aff-83ca-5cebfd29ef8d" />
+
 
 ## 🛠 技术栈
 
